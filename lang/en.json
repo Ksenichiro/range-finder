@@ -31,6 +31,10 @@
     "Controls": {
       "ClearShared": "Range Finder — clear shared ranges"
     },
+    "TemplateElevation": {
+      "Name": "Center elevation",
+      "Hint": "Height of this effect's center above the scene origin. Used when checking tokens against elevated zone effects."
+    },
     "Keys": {
       "Preview": {
         "Name": "Preview range and token distances",

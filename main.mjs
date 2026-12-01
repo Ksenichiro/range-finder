@@ -1,6 +1,7 @@
 import { getAdapter, registerAdapter } from './scripts/adapters/index.mjs';
 import { RangeOverlay } from './scripts/canvas/RangeOverlay.mjs';
 import { TargetBadges } from './scripts/canvas/TargetBadges.mjs';
+import { ZoneElevationLabels } from './scripts/canvas/ZoneElevationLabels.mjs';
 import { makeText, sceneGeometry, sceneUnits } from './scripts/canvas/geometry.mjs';
 import { MODULE_ID, canShare, readSettings, registerSettings } from './scripts/settings.mjs';
 import { ClearChip } from './scripts/ui/ClearChip.mjs';
@@ -8,12 +9,15 @@ import { Ghost } from './scripts/ui/Ghost.mjs';
 import { headerButtonV1, headerControlV2 } from './scripts/ui/HeaderButton.mjs';
 import { PinManager } from './scripts/ui/PinManager.mjs';
 import { TokenHudList } from './scripts/ui/TokenHudList.mjs';
+import { adjustElevation, elevationStep, hoveredElevationTarget, hoveredZoneTarget, ZoneElevationEditor } from './scripts/ui/ElevationControls.mjs';
+import { attachTemplateElevationControl } from './scripts/ui/TemplateElevation.mjs';
 import { Triggers } from './scripts/ui/Triggers.mjs';
 
 const SOCKET = `module.${MODULE_ID}`;
-let adapter, pins, ghost, triggers, overlay, badges, hudList, chip;
+let adapter, pins, ghost, triggers, overlay, badges, zoneElevationLabels, hudList, chip, elevationEditor;
 let frame = null;
 let distancePreview = false;
+let elevationControls = null;
 const dragging = new Map();
 const report = error => console.error('Range Finder |', error);
 
@@ -114,6 +118,7 @@ function redraw() {
     const combatIds = settings.badgesCombatOnly ? new Set(game.combat?.combatants.map(c => c.tokenId) ?? []) : null;
     const targets = canvas.tokens.placeables.filter(token => token.visible && !token.isPreview && (!combatIds || combatIds.has(token.id)));
     badges.draw([...entries, ...distanceEntries, ...targetEntries], { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
+    zoneElevationLabels?.draw({ templates: canvas.templates?.placeables, regions: canvas.regions?.placeables, units: sceneUnits(), zoom: canvas.stage.scale.x });
   } catch (error) {
     report(error);
     ghost?.releaseAll();
@@ -125,12 +130,48 @@ function setupCanvas() {
   try {
     overlay?.destroy();
     badges?.destroy();
+    zoneElevationLabels?.destroy();
     // Fills/outlines under the tokens in the grid layer; labels and badges in canvas.interface at zIndex 1000
     // (interface is a sortable CanvasGroup) so neighbouring tokens' erase-blended void meshes can't cut them.
     overlay = new RangeOverlay({ parent: canvas.interface.grid, labelParent: canvas.interface, makeText, settings: readSettings });
     badges = new TargetBadges({ parent: canvas.interface, makeText, settings: readSettings });
+    zoneElevationLabels = new ZoneElevationLabels({ parent: canvas.interface, makeText });
     schedule();
   } catch (error) { report(error); }
+}
+
+function removeElevationControls() {
+  if (!elevationControls) return;
+  const { view, wheel, contextmenu } = elevationControls;
+  view.removeEventListener('wheel', wheel, true);
+  view.removeEventListener('contextmenu', contextmenu, true);
+  elevationControls = null;
+}
+
+/** Install direct canvas controls for token and measured-template elevation. */
+function setupElevationControls() {
+  removeElevationControls();
+  const view = canvas?.app?.view;
+  if (!view) return;
+  const wheel = event => {
+    if (!event.altKey) return;
+    const target = hoveredElevationTarget(canvas);
+    const direction = Math.sign(-event.deltaY);
+    if (!target || !direction) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    adjustElevation(target, direction * elevationStep()).catch(report);
+  };
+  const contextmenu = event => {
+    const target = hoveredZoneTarget(canvas);
+    if (!target) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    elevationEditor?.open(target.placeable, canvas);
+  };
+  view.addEventListener('wheel', wheel, { capture: true, passive: false });
+  view.addEventListener('contextmenu', contextmenu, true);
+  elevationControls = { view, wheel, contextmenu };
 }
 
 function clearLocal() {
@@ -211,6 +252,7 @@ Hooks.once('ready', () => {
     units: () => sceneUnits(),
     enabled: () => readSettings().tokenHudButton
   });
+  elevationEditor = new ZoneElevationEditor({ onError: report });
   document.documentElement.style.setProperty('--range-finder-user', game.user.color?.css ?? '#2ec4b6');
   // Foundry relays the sender's user id as the listener's second argument; trust it over message.userId.
   game.socket.on(SOCKET, (message, senderId) => {
@@ -225,17 +267,26 @@ Hooks.once('ready', () => {
     } catch (error) { report(error); }
   });
   window.addEventListener('blur', () => { triggers?.keyUp(); setDistancePreview(false); });
-  if (canvas?.ready) setupCanvas();
+  if (canvas?.ready) {
+    setupCanvas();
+    setupElevationControls();
+  }
 });
 
-Hooks.on('canvasReady', setupCanvas);
+Hooks.on('canvasReady', () => {
+  setupCanvas();
+  setupElevationControls();
+});
 Hooks.on('canvasTearDown', () => {
+  removeElevationControls();
   hudList?.close();
   pins?.reset();
   ghost?.releaseAll();
   overlay?.destroy();
   badges?.destroy();
-  overlay = badges = null;
+  zoneElevationLabels?.destroy();
+  elevationEditor?.close();
+  overlay = badges = zoneElevationLabels = null;
   distancePreview = false;
   dragging.clear();
 });
@@ -245,6 +296,16 @@ Hooks.on('renderTokenHUD', (app, html) => {
 });
 Hooks.on('closeTokenHUD', () => {
   try { hudList?.close(); } catch (error) { report(error); }
+});
+Hooks.on('renderMeasuredTemplateConfig', (app, html) => {
+  try {
+    attachTemplateElevationControl(app, html, { localize: key => game.i18n.localize(key), units: sceneUnits });
+  } catch (error) { report(error); }
+});
+Hooks.on('renderRegionConfig', (app, html) => {
+  try {
+    attachTemplateElevationControl(app, html, { localize: key => game.i18n.localize(key), units: sceneUnits });
+  } catch (error) { report(error); }
 });
 for (const hook of ['refreshToken', 'canvasPan']) {
   Hooks.on(hook, () => { try { hudList?.scheduleReposition(); } catch (error) { report(error); } });
@@ -288,6 +349,9 @@ Hooks.on('deleteItem', item => { pins?.dropItem(item.uuid); pins?.rebuild(); });
 for (const hook of ['updateItem', 'updateActor', 'createItem']) Hooks.on(hook, () => pins?.size && pins.rebuild());
 for (const hook of ['createWall', 'updateWall', 'deleteWall', 'createToken', 'updateToken', 'canvasPan', 'controlToken', 'updateCombat', 'deleteCombat']) {
   Hooks.on(hook, () => { if (pins?.size || distancePreview || (readSettings().targetDistance && game.user.targets.size)) schedule(); });
+}
+for (const hook of ['createMeasuredTemplate', 'updateMeasuredTemplate', 'deleteMeasuredTemplate', 'createRegion', 'updateRegion', 'deleteRegion']) {
+  Hooks.on(hook, () => schedule());
 }
 Hooks.on('targetToken', user => {
   if (user?.id === game.user?.id && readSettings().targetDistance) schedule();

@@ -13,6 +13,18 @@
 /* Faded windows are fully click-through (children too); Esc or the clear chip brings them back. */
 .range-finder-ghost, .range-finder-ghost * { pointer-events: none !important; }
 .range-finder-ghost { opacity: .1 !important; }
+/* A deliberately minimal, low-opacity numeric editor anchored over a zone's canvas center. */
+.range-finder-elevation-editor {
+  position: fixed; z-index: calc(var(--z-index-tooltip, 9999) + 1); transform: translate(-50%, -50%);
+  padding: 2px; border: 1px solid rgb(255 255 255 / 35%); border-radius: 3px;
+  background: rgb(0 0 0 / 42%); box-shadow: none;
+}
+.range-finder-elevation-editor input {
+  width: 4.5em; min-height: 0; margin: 0; padding: 1px 3px; border: 0; border-radius: 2px;
+  background: transparent; color: #fff; text-align: center; font: 600 16px/1.25 Signika, sans-serif;
+  box-shadow: none; outline: none;
+}
+.range-finder-elevation-editor input:focus { box-shadow: none; }
 /* Shown while a pinned range keeps a window faded: the visible way back. Colors, border and hover come from
    Foundry's own `ui-control button` styles (and its light/dark theme); this only sizes it as a labelled pill. */
 .range-finder-chip {
