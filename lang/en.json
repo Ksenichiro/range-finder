@@ -109,6 +109,20 @@
         "Name": "Range Finder: badges only in combat",
         "Hint": "Only show distance badges on combatants of the active combat."
       },
+      "elevationDiagonal": {
+        "Name": "Range Finder: elevation diagonal rule",
+        "Hint": "How horizontal distance and token elevation are combined. Use the scene's core diagonal rule by default, or choose a module-specific rule.",
+        "Choices": {
+          "core": "Use scene core diagonal rule",
+          "equidistant": "Equidistant",
+          "exact": "Exact",
+          "approximate": "Approximate",
+          "rectilinear": "Rectilinear",
+          "alternating1": "Alternating 1 (5/10/5)",
+          "alternating2": "Alternating 2 (10/5/10)",
+          "illegal": "No diagonals"
+        }
+      },
       "tokenHudButton": {
         "Name": "Range Finder: Token HUD button",
         "Hint": "Show a 📏 button on the Token HUD that lists the token's ranges."

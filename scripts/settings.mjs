@@ -15,6 +15,11 @@ export const SETTINGS = {
   // Foundry user roles: 1 Player, 2 Trusted Player, 3 Assistant GM.
   shareRole: { scope: 'world', type: Number, default: 1, choices: choices('shareRole', [1, 2, 3]) },
   badgesCombatOnly: { scope: 'world', type: Boolean, default: false },
+  // Core keeps its diagonal rule per scene. This world setting can inherit it or use an explicit module rule.
+  elevationDiagonal: {
+    scope: 'world', type: String, default: 'core',
+    choices: choices('elevationDiagonal', ['core', 'equidistant', 'exact', 'approximate', 'rectilinear', 'alternating1', 'alternating2', 'illegal'])
+  },
   tokenHudButton: { scope: 'client', type: Boolean, default: true },
   // Hidden: the one-time "press Esc to bring the window back" notification has been shown on this client.
   fadeHintShown: { scope: 'client', type: Boolean, default: false, config: false }

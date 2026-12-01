@@ -18,7 +18,8 @@ test('registers every setting with the spec defaults and scopes', () => {
   const expected = {
     bandStyle: ['client', 'both'], bandOpacity: ['client', 1], showLabels: ['client', true], badgeScale: ['client', 1],
     palette: ['client', 'default'], dimBehindWalls: ['client', false], ghostMode: ['client', 'fade'],
-    ghostPersistentHud: ['client', false], allowSharing: ['world', true], shareRole: ['world', 1], badgesCombatOnly: ['world', false], tokenHudButton: ['client', true], fadeHintShown: ['client', false]
+    ghostPersistentHud: ['client', false], allowSharing: ['world', true], shareRole: ['world', 1], badgesCombatOnly: ['world', false],
+    elevationDiagonal: ['world', 'core'], tokenHudButton: ['client', true], fadeHintShown: ['client', false]
   };
   assert.deepEqual([...settings.registered.keys()].sort(), Object.keys(expected).sort());
   for (const [key, [scope, value]] of Object.entries(expected)) {
@@ -31,6 +32,7 @@ test('registers every setting with the spec defaults and scopes', () => {
   }
   assert.deepEqual(Object.keys(settings.registered.get('ghostMode').choices), ['fade', 'minimize', 'off']);
   assert.equal(settings.registered.get('ghostMode').choices.fade, 'RANGE_FINDER.Settings.ghostMode.Choices.fade');
+  assert.deepEqual(Object.keys(settings.registered.get('elevationDiagonal').choices), ['core', 'equidistant', 'exact', 'approximate', 'rectilinear', 'alternating1', 'alternating2', 'illegal']);
   assert.deepEqual(settings.registered.get('bandOpacity').range, { min: 0.3, max: 1.5, step: 0.1 });
 });
 

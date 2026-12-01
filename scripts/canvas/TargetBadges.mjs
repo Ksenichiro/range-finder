@@ -4,6 +4,7 @@ import { badgeText, classifyTargets } from '../core/targets.mjs';
 import { bandStyle } from '../core/theme.mjs';
 import { faFamily } from './geometry.mjs';
 import { LABEL_Z_INDEX } from './RangeOverlay.mjs';
+import { elevationDifference, elevationDistance, elevationRule } from '../core/elevation.mjs';
 
 /** Font Awesome `eye-slash`. */
 const EYE_SLASH = '\uf070';
@@ -23,6 +24,9 @@ export class TargetBadges {
   draw(entries, { targets, zoom = 1, blockedFor = () => false, units = 'ft' }) {
     for (const child of this.container.removeChildren()) child.destroy({ children: true });
     const settings = this.settings();
+    const grid = globalThis.canvas?.grid;
+    const gridDistance = Number(grid?.distance) || 5;
+    const rule = elevationRule(settings.elevationDiagonal, grid?.diagonals);
     const stack = new Map();
     for (const entry of entries) {
       const { pin, token, adapter } = entry;
@@ -32,7 +36,7 @@ export class TargetBadges {
         spec: pin.spec,
         targets: list.map(target => ({
           id: target.id,
-          distance: adapter.distance(token, target, pin.spec),
+          distance: elevationDistance(adapter.distance(token, target, pin.spec), elevationDifference(token, target), gridDistance, rule),
           blocked: Boolean(settings.dimBehindWalls && blockedFor(entry, target))
         }))
       });

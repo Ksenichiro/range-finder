@@ -93,6 +93,23 @@ test('badges: distance/penalty text per visible target, source excluded, stacked
   assert.equal(badges.container.children.length, 2);
 });
 
+test('badges include the tokens\' elevation using the inherited scene diagonal rule', () => {
+  const original = globalThis.canvas;
+  globalThis.canvas = { grid: { distance: 5, diagonals: 1 } }; // Foundry's Exact rule
+  try {
+    const { PIXI } = fakePIXI();
+    const texts = [];
+    const badges = new TargetBadges({ parent: new Container(), PIXI, makeText: text => { texts.push(text); return new Container(); }, settings: () => ({ ...baseSettings, elevationDiagonal: 'core' }) });
+    const source = { ...token, document: { elevation: 0 } };
+    const goblin = { id: 'g', center: { x: 0, y: 0 }, x: 0, y: 0, w: 100, h: 100, document: { elevation: 20 } };
+    badges.draw([{ pin: pin(javelin), token: source, adapter: { ...pf2eAdapter, distance: () => 15 }, tint: null, ownerName: null }], { targets: [goblin], zoom: 1 });
+    assert.deepEqual(texts, ['26.2 ft · ✓']);
+  } finally {
+    if (original === undefined) delete globalThis.canvas;
+    else globalThis.canvas = original;
+  }
+});
+
 test('badges: blocked targets get the eye-slash glyph when walls dimming is on', () => {
   const { PIXI } = fakePIXI();
   const texts = [];
