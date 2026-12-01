@@ -19,7 +19,7 @@ test('registers every setting with the spec defaults and scopes', () => {
     bandStyle: ['client', 'both'], bandOpacity: ['client', 1], showLabels: ['client', true], badgeScale: ['client', 1],
     palette: ['client', 'default'], dimBehindWalls: ['client', false], ghostMode: ['client', 'fade'],
     ghostPersistentHud: ['client', false], allowSharing: ['world', true], shareRole: ['world', 1], badgesCombatOnly: ['world', false],
-    elevationDiagonal: ['world', 'core'], tokenHudButton: ['client', true], fadeHintShown: ['client', false]
+    elevationDiagonal: ['world', 'core'], targetDistance: ['client', true], tokenHudButton: ['client', true], fadeHintShown: ['client', false]
   };
   assert.deepEqual([...settings.registered.keys()].sort(), Object.keys(expected).sort());
   for (const [key, [scope, value]] of Object.entries(expected)) {

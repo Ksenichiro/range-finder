@@ -31,7 +31,8 @@ export class TargetBadges {
     for (const entry of entries) {
       const { pin, token, adapter, distanceOnly = false } = entry;
       if (!distanceOnly && pin.spec.kind === 'none') continue;
-      const list = targets.filter(target => target.id !== token.id && (distanceOnly || target.id !== pin.tokenId));
+      const targetIds = entry.targetIds ?? null;
+      const list = targets.filter(target => target.id !== token.id && (distanceOnly || target.id !== pin.tokenId) && (!targetIds || targetIds.has(target.id)));
       const measured = target => elevationDistance(adapter.distance(token, target, pin?.spec), elevationDifference(token, target), gridDistance, rule);
       const results = distanceOnly
         ? list.map(target => ({

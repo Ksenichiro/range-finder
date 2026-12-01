@@ -119,6 +119,16 @@ test('distance-only badges show the measurement without range markers', () => {
   assert.deepEqual(texts, ['45 ft']);
 });
 
+test('distance-only badges can be limited to selected targets', () => {
+  const { PIXI } = fakePIXI();
+  const texts = [];
+  const badges = new TargetBadges({ parent: new Container(), PIXI, makeText: text => { texts.push(text); return new Container(); }, settings: () => baseSettings });
+  const goblin = { id: 'g', center: { x: 0, y: 0 }, x: 0, y: 0, w: 100, h: 100 };
+  const ogre = { id: 'o', center: { x: 0, y: 0 }, x: 0, y: 0, w: 100, h: 100 };
+  badges.draw([{ token, adapter: { ...pf2eAdapter, distance: (_source, target) => target.id === 'g' ? 45 : 90 }, distanceOnly: true, targetIds: new Set(['o']) }], { targets: [token, goblin, ogre], zoom: 1 });
+  assert.deepEqual(texts, ['90 ft']);
+});
+
 test('badges: blocked targets get the eye-slash glyph when walls dimming is on', () => {
   const { PIXI } = fakePIXI();
   const texts = [];

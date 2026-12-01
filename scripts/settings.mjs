@@ -20,6 +20,7 @@ export const SETTINGS = {
     scope: 'world', type: String, default: 'core',
     choices: choices('elevationDiagonal', ['core', 'equidistant', 'exact', 'approximate', 'rectilinear', 'alternating1', 'alternating2', 'illegal'])
   },
+  targetDistance: { scope: 'client', type: Boolean, default: true },
   tokenHudButton: { scope: 'client', type: Boolean, default: true },
   // Hidden: the one-time "press Esc to bring the window back" notification has been shown on this client.
   fadeHintShown: { scope: 'client', type: Boolean, default: false, config: false }

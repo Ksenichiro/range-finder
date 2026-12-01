@@ -123,6 +123,10 @@
           "illegal": "No diagonals"
         }
       },
+      "targetDistance": {
+        "Name": "Range Finder: show target distances",
+        "Hint": "Show a plain overhead distance from each controlled token to targets selected with the Target key (T)."
+      },
       "tokenHudButton": {
         "Name": "Range Finder: Token HUD button",
         "Hint": "Show a 📏 button on the Token HUD that lists the token's ranges."

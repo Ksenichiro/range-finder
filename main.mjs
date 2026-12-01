@@ -106,11 +106,14 @@ function redraw() {
     })).filter(entry => entry.token);
     // Alt with a controlled token adds badges only; it never draws a range overlay or creates a pin.
     const distanceEntries = distancePreview ? canvas.tokens.controlled.map(token => ({ token, adapter, distanceOnly: true })) : [];
+    // Targeting is local to the user: show only the selected targets, and only from controlled token(s).
+    const targetIds = settings.targetDistance ? new Set([...game.user.targets ?? []].map(token => token.id)) : new Set();
+    const targetEntries = !distancePreview && targetIds.size ? canvas.tokens.controlled.map(token => ({ token, adapter, distanceOnly: true, targetIds })) : [];
     const geo = sceneGeometry(canvas);
     overlay.draw(entries, geo);
     const combatIds = settings.badgesCombatOnly ? new Set(game.combat?.combatants.map(c => c.tokenId) ?? []) : null;
     const targets = canvas.tokens.placeables.filter(token => token.visible && !token.isPreview && (!combatIds || combatIds.has(token.id)));
-    badges.draw([...entries, ...distanceEntries], { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
+    badges.draw([...entries, ...distanceEntries, ...targetEntries], { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
   } catch (error) {
     report(error);
     ghost?.releaseAll();
@@ -284,8 +287,11 @@ Hooks.on('userConnected', (user, connected) => { if (!connected) pins?.dropUser(
 Hooks.on('deleteItem', item => { pins?.dropItem(item.uuid); pins?.rebuild(); });
 for (const hook of ['updateItem', 'updateActor', 'createItem']) Hooks.on(hook, () => pins?.size && pins.rebuild());
 for (const hook of ['createWall', 'updateWall', 'deleteWall', 'createToken', 'updateToken', 'canvasPan', 'controlToken', 'updateCombat', 'deleteCombat']) {
-  Hooks.on(hook, () => { if (pins?.size || distancePreview) schedule(); });
+  Hooks.on(hook, () => { if (pins?.size || distancePreview || (readSettings().targetDistance && game.user.targets.size)) schedule(); });
 }
+Hooks.on('targetToken', user => {
+  if (user?.id === game.user?.id && readSettings().targetDistance) schedule();
+});
 
 Hooks.on('getSceneControlButtons', controls => {
   if (!game.user?.isGM) return;
