@@ -13,6 +13,7 @@ import { Triggers } from './scripts/ui/Triggers.mjs';
 const SOCKET = `module.${MODULE_ID}`;
 let adapter, pins, ghost, triggers, overlay, badges, hudList, chip;
 let frame = null;
+let distancePreview = false;
 const dragging = new Map();
 const report = error => console.error('Range Finder |', error);
 
@@ -84,6 +85,13 @@ function schedule() {
   frame = requestAnimationFrame(() => { frame = null; redraw(); });
 }
 
+function setDistancePreview(active) {
+  const next = Boolean(active);
+  if (distancePreview === next) return;
+  distancePreview = next;
+  schedule();
+}
+
 function redraw() {
   try {
     triggers?.refresh();
@@ -96,11 +104,13 @@ function redraw() {
       tint: pin.shared ? userColor(pin.userId) : null,
       ownerName: pin.shared ? game.users.get(pin.userId)?.name ?? null : null
     })).filter(entry => entry.token);
+    // Alt with a controlled token adds badges only; it never draws a range overlay or creates a pin.
+    const distanceEntries = distancePreview ? canvas.tokens.controlled.map(token => ({ token, adapter, distanceOnly: true })) : [];
     const geo = sceneGeometry(canvas);
     overlay.draw(entries, geo);
     const combatIds = settings.badgesCombatOnly ? new Set(game.combat?.combatants.map(c => c.tokenId) ?? []) : null;
     const targets = canvas.tokens.placeables.filter(token => token.visible && !token.isPreview && (!combatIds || combatIds.has(token.id)));
-    badges.draw(entries, { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
+    badges.draw([...entries, ...distanceEntries], { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
   } catch (error) {
     report(error);
     ghost?.releaseAll();
@@ -141,8 +151,8 @@ Hooks.once('init', () => {
   game.keybindings.register(MODULE_ID, 'preview', {
     name: 'RANGE_FINDER.Keys.Preview.Name', hint: 'RANGE_FINDER.Keys.Preview.Hint',
     editable: [{ key: 'AltLeft' }],
-    onDown: () => { triggers?.keyDown(); return false; },
-    onUp: () => { triggers?.keyUp(); return false; },
+    onDown: () => { triggers?.keyDown(); setDistancePreview(true); return false; },
+    onUp: () => { triggers?.keyUp(); setDistancePreview(false); return false; },
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
   });
   game.keybindings.register(MODULE_ID, 'clearAll', {
@@ -211,7 +221,7 @@ Hooks.once('ready', () => {
       pins.receive(message);
     } catch (error) { report(error); }
   });
-  window.addEventListener('blur', () => triggers?.keyUp());
+  window.addEventListener('blur', () => { triggers?.keyUp(); setDistancePreview(false); });
   if (canvas?.ready) setupCanvas();
 });
 
@@ -223,6 +233,7 @@ Hooks.on('canvasTearDown', () => {
   overlay?.destroy();
   badges?.destroy();
   overlay = badges = null;
+  distancePreview = false;
   dragging.clear();
 });
 
@@ -257,7 +268,7 @@ Hooks.on('getItemSheetHeaderButtons', (app, buttons) => {
 // Foundry v14: drag previews are Token clones; `isPreview` (PlaceableObject getter) is true and `_original`
 // is the real token. The preview's document x/y is updated live while dragging.
 Hooks.on('refreshToken', token => {
-  if (!pins?.size) return;
+  if (!pins?.size && !distancePreview) return;
   if (token.isPreview && token._original) dragging.set(token._original.id, token);
   schedule();
 });
@@ -273,7 +284,7 @@ Hooks.on('userConnected', (user, connected) => { if (!connected) pins?.dropUser(
 Hooks.on('deleteItem', item => { pins?.dropItem(item.uuid); pins?.rebuild(); });
 for (const hook of ['updateItem', 'updateActor', 'createItem']) Hooks.on(hook, () => pins?.size && pins.rebuild());
 for (const hook of ['createWall', 'updateWall', 'deleteWall', 'createToken', 'updateToken', 'canvasPan', 'controlToken', 'updateCombat', 'deleteCombat']) {
-  Hooks.on(hook, () => { if (pins?.size) schedule(); });
+  Hooks.on(hook, () => { if (pins?.size || distancePreview) schedule(); });
 }
 
 Hooks.on('getSceneControlButtons', controls => {

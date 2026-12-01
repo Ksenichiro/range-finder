@@ -33,8 +33,8 @@
     },
     "Keys": {
       "Preview": {
-        "Name": "Preview hovered range",
-        "Hint": "Hold while hovering an item, attack or spell row to preview its range."
+        "Name": "Preview range and token distances",
+        "Hint": "Hold while hovering an item, attack or spell row to preview its range. With a controlled token, also show overhead distances to other tokens."
       },
       "Clear": {
         "Name": "Clear my ranges",

@@ -110,6 +110,15 @@ test('badges include the tokens\' elevation using the inherited scene diagonal r
   }
 });
 
+test('distance-only badges show the measurement without range markers', () => {
+  const { PIXI } = fakePIXI();
+  const texts = [];
+  const badges = new TargetBadges({ parent: new Container(), PIXI, makeText: text => { texts.push(text); return new Container(); }, settings: () => baseSettings });
+  const goblin = { id: 'g', center: { x: 0, y: 0 }, x: 0, y: 0, w: 100, h: 100 };
+  badges.draw([{ token, adapter: { ...pf2eAdapter, distance: () => 45 }, distanceOnly: true }], { targets: [token, goblin], zoom: 1 });
+  assert.deepEqual(texts, ['45 ft']);
+});
+
 test('badges: blocked targets get the eye-slash glyph when walls dimming is on', () => {
   const { PIXI } = fakePIXI();
   const texts = [];

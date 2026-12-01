@@ -29,6 +29,11 @@ export function classifyTargets({ spec, targets }) {
 /** Whole distances stay integers; anything else shows one decimal (1.5 m squares, odd grid distances). */
 const fmtDistance = distance => (Number.isInteger(Math.round(distance * 10) / 10) ? String(Math.round(distance)) : String(Math.round(distance * 10) / 10));
 
+/** A plain distance badge without range, success, penalty, or target-state information. */
+export function distanceText(distance, units = 'ft') {
+  return Number.isFinite(distance) ? `${fmtDistance(distance)} ${units}` : `— ${units}`;
+}
+
 export function badgeText({ distance, penalty, outOfRange, mark = null, zones = [] }, units = 'ft') {
   if (!Number.isFinite(distance)) return `— ${units} · ✗`;
   if (!outOfRange && zones.length) {

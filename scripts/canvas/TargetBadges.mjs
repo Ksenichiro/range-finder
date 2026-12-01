@@ -1,6 +1,6 @@
 /** Distance/penalty plates above target tokens. */
 import { labelScale } from './RangeOverlay.mjs';
-import { badgeText, classifyTargets } from '../core/targets.mjs';
+import { badgeText, classifyTargets, distanceText } from '../core/targets.mjs';
 import { bandStyle } from '../core/theme.mjs';
 import { faFamily } from './geometry.mjs';
 import { LABEL_Z_INDEX } from './RangeOverlay.mjs';
@@ -29,42 +29,52 @@ export class TargetBadges {
     const rule = elevationRule(settings.elevationDiagonal, grid?.diagonals);
     const stack = new Map();
     for (const entry of entries) {
-      const { pin, token, adapter } = entry;
-      if (pin.spec.kind === 'none') continue;
-      const list = targets.filter(target => target.id !== token.id && target.id !== pin.tokenId);
-      const results = classifyTargets({
-        spec: pin.spec,
-        targets: list.map(target => ({
+      const { pin, token, adapter, distanceOnly = false } = entry;
+      if (!distanceOnly && pin.spec.kind === 'none') continue;
+      const list = targets.filter(target => target.id !== token.id && (distanceOnly || target.id !== pin.tokenId));
+      const measured = target => elevationDistance(adapter.distance(token, target, pin?.spec), elevationDifference(token, target), gridDistance, rule);
+      const results = distanceOnly
+        ? list.map(target => ({
           id: target.id,
-          distance: elevationDistance(adapter.distance(token, target, pin.spec), elevationDifference(token, target), gridDistance, rule),
+          distance: measured(target),
           blocked: Boolean(settings.dimBehindWalls && blockedFor(entry, target))
         }))
-      });
+        : classifyTargets({
+          spec: pin.spec,
+          targets: list.map(target => ({
+            id: target.id,
+            distance: measured(target),
+            blocked: Boolean(settings.dimBehindWalls && blockedFor(entry, target))
+          }))
+        });
       results.forEach((result, k) => {
         const target = list[k];
         const level = stack.get(target.id) ?? 0;
         stack.set(target.id, level + 1);
-        this.container.addChild(this.#badge(result, target, level, entry, settings, zoom, units));
+        this.container.addChild(this.#badge(result, target, level, entry, settings, zoom, units, distanceOnly));
       });
     }
   }
 
-  #badge(result, target, level, { pin, tint, adapter }, settings, zoom, units) {
-    const band = result.bandIndex === null ? null : pin.spec.bands[result.bandIndex];
+  #badge(result, target, level, { pin = null, tint, adapter }, settings, zoom, units, distanceOnly = false) {
+    const band = distanceOnly || result.bandIndex === null ? null : pin.spec.bands[result.bandIndex];
     // A target in a penalty zone (volley) gets the zone's red plate so it stands out at a glance.
-    const s = band && !result.zones?.length
+    const s = distanceOnly
+      ? bandStyle({ tone: 'base', palette: settings.palette, tint })
+      : band && !result.zones?.length
       ? bandStyle({ tone: band.tone, index: result.bandIndex, palette: settings.palette, tint })
       : bandStyle({ tone: 'penalty-zone', palette: settings.palette });
     const plate = new this.PIXI.Container();
     const pad = 5;
     const parts = [];
-    if (result.blocked) parts.push(this.makeText(EYE_SLASH, { fontFamily: faFamily(), fontWeight: '900', fontSize: 13, fill: s.text }));
-    parts.push(this.makeText(badgeText({ ...result, mark: band?.mark ?? null }, units), { fontSize: 14, fill: s.text }));
+    if (result.blocked && !distanceOnly) parts.push(this.makeText(EYE_SLASH, { fontFamily: faFamily(), fontWeight: '900', fontSize: 13, fill: s.text }));
+    const text = distanceOnly ? distanceText(result.distance, units) : badgeText({ ...result, mark: band?.mark ?? null }, units);
+    parts.push(this.makeText(text, { fontSize: 14, fill: s.text }));
     let x = pad;
     const height = Math.max(...parts.map(part => part.height));
     for (const part of parts) { part.position.set(x, pad / 2); x += part.width + 4; }
     const box = new this.PIXI.Graphics();
-    box.beginFill(s.halo, pin.preview ? 0.6 : 0.85);
+    box.beginFill(s.halo, pin?.preview ? 0.6 : 0.85);
     box.lineStyle(2, s.line, 0.95);
     box.drawRoundedRect(0, 0, x - 4 + pad, height + pad, 7);
     box.endFill();

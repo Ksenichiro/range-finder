@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { badgeText, classifyTargets } from '../scripts/core/targets.mjs';
+import { badgeText, classifyTargets, distanceText } from '../scripts/core/targets.mjs';
 import { incrementBands, makeSpec, singleBand } from '../scripts/core/spec.mjs';
 
 const javelin = makeSpec({ kind: 'increments', bands: incrementBands(30) });
@@ -50,6 +50,12 @@ test('badgeText: one decimal whenever not whole, whatever the units string', () 
   assert.equal(badgeText({ distance: 7.5, penalty: 0, outOfRange: false }, 'meters'), '7.5 meters · ✓');
   assert.equal(badgeText({ distance: 7.04, penalty: 0, outOfRange: false }, 'meters'), '7 meters · ✓');
   assert.equal(badgeText({ distance: 12.5, penalty: 0, outOfRange: false }, 'squares'), '12.5 squares · ✓');
+});
+
+test('distanceText contains only a rounded distance and units', () => {
+  assert.equal(distanceText(7.04, 'm'), '7 m');
+  assert.equal(distanceText(7.5, 'm'), '7.5 m');
+  assert.equal(distanceText(NaN, 'ft'), '— ft');
 });
 
 test('penalty zones (PF2e volley) stack onto the target penalty and name themselves', () => {
