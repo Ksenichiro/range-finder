@@ -1,8 +1,9 @@
 import { getAdapter, registerAdapter } from './scripts/adapters/index.mjs';
 import { RangeOverlay } from './scripts/canvas/RangeOverlay.mjs';
 import { TargetBadges } from './scripts/canvas/TargetBadges.mjs';
+import { TemplateTargetOutlines } from './scripts/canvas/TemplateTargetOutlines.mjs';
 import { ZoneElevationLabels } from './scripts/canvas/ZoneElevationLabels.mjs';
-import { makeText, sceneGeometry, sceneUnits } from './scripts/canvas/geometry.mjs';
+import { makeMeasurementText, makeText, sceneGeometry, sceneUnits } from './scripts/canvas/geometry.mjs';
 import { MODULE_ID, canShare, readSettings, registerSettings } from './scripts/settings.mjs';
 import { ClearChip } from './scripts/ui/ClearChip.mjs';
 import { Ghost } from './scripts/ui/Ghost.mjs';
@@ -12,11 +13,14 @@ import { TokenHudList } from './scripts/ui/TokenHudList.mjs';
 import { adjustElevation, elevationStep, hoveredElevationTarget, hoveredZoneTarget, ZoneElevationEditor } from './scripts/ui/ElevationControls.mjs';
 import { attachTemplateElevationControl } from './scripts/ui/TemplateElevation.mjs';
 import { Triggers } from './scripts/ui/Triggers.mjs';
+import { TEMPLATE_ELEVATION_FLAG } from './scripts/core/template-elevation.mjs';
+import { templateTargetPlaceables } from './scripts/core/template-targets.mjs';
 
 const SOCKET = `module.${MODULE_ID}`;
-let adapter, pins, ghost, triggers, overlay, badges, zoneElevationLabels, hudList, chip, elevationEditor;
+let adapter, pins, ghost, triggers, overlay, badges, zoneElevationLabels, templateTargetOutlines, hudList, chip, elevationEditor;
 let frame = null;
 let distancePreview = false;
+let hasMeasuredTemplates = false;
 let elevationControls = null;
 const dragging = new Map();
 const report = error => console.error('Range Finder |', error);
@@ -89,6 +93,14 @@ function schedule() {
   frame = requestAnimationFrame(() => { frame = null; redraw(); });
 }
 
+/** Foundry v14 renders measured areas as Regions; retain legacy template placeables for compatibility. */
+function measuredTemplatePlaceables() {
+  return templateTargetPlaceables({
+    regions: canvas?.regions?.placeables,
+    templates: canvas?.templates?.placeables
+  });
+}
+
 function setDistancePreview(active) {
   const next = Boolean(active);
   if (distancePreview === next) return;
@@ -118,7 +130,18 @@ function redraw() {
     const combatIds = settings.badgesCombatOnly ? new Set(game.combat?.combatants.map(c => c.tokenId) ?? []) : null;
     const targets = canvas.tokens.placeables.filter(token => token.visible && !token.isPreview && (!combatIds || combatIds.has(token.id)));
     badges.draw([...entries, ...distanceEntries, ...targetEntries], { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
-    zoneElevationLabels?.draw({ templates: canvas.templates?.placeables, regions: canvas.regions?.placeables, units: sceneUnits(), zoom: canvas.stage.scale.x });
+    const distancePixels = Number(canvas.dimensions?.distancePixels);
+    const uiScale = Number(canvas.dimensions?.uiScale) || 1;
+    zoneElevationLabels?.draw({ templates: canvas.templates?.placeables, regions: canvas.regions?.placeables, units: sceneUnits(), uiScale });
+    const templates = measuredTemplatePlaceables();
+    hasMeasuredTemplates = templates.length > 0;
+    templateTargetOutlines?.draw({
+      templates,
+      tokens: hasMeasuredTemplates ? canvas.tokens.placeables.map(token => tokenFor(token.id)) : [],
+      distancePixels: Number.isFinite(distancePixels) && distancePixels > 0 ? distancePixels : undefined,
+      uiScale,
+      zoom: canvas.stage.scale.x
+    });
   } catch (error) {
     report(error);
     ghost?.releaseAll();
@@ -131,11 +154,13 @@ function setupCanvas() {
     overlay?.destroy();
     badges?.destroy();
     zoneElevationLabels?.destroy();
+    templateTargetOutlines?.destroy();
     // Fills/outlines under the tokens in the grid layer; labels and badges in canvas.interface at zIndex 1000
     // (interface is a sortable CanvasGroup) so neighbouring tokens' erase-blended void meshes can't cut them.
     overlay = new RangeOverlay({ parent: canvas.interface.grid, labelParent: canvas.interface, makeText, settings: readSettings });
     badges = new TargetBadges({ parent: canvas.interface, makeText, settings: readSettings });
-    zoneElevationLabels = new ZoneElevationLabels({ parent: canvas.interface, makeText });
+    zoneElevationLabels = new ZoneElevationLabels({ parent: canvas.interface, makeText: makeMeasurementText });
+    templateTargetOutlines = new TemplateTargetOutlines({ parent: canvas.interface });
     schedule();
   } catch (error) { report(error); }
 }
@@ -285,9 +310,11 @@ Hooks.on('canvasTearDown', () => {
   overlay?.destroy();
   badges?.destroy();
   zoneElevationLabels?.destroy();
+  templateTargetOutlines?.destroy();
   elevationEditor?.close();
-  overlay = badges = zoneElevationLabels = null;
+  overlay = badges = zoneElevationLabels = templateTargetOutlines = null;
   distancePreview = false;
+  hasMeasuredTemplates = false;
   dragging.clear();
 });
 
@@ -332,7 +359,7 @@ Hooks.on('getItemSheetHeaderButtons', (app, buttons) => {
 // Foundry v14: drag previews are Token clones; `isPreview` (PlaceableObject getter) is true and `_original`
 // is the real token. The preview's document x/y is updated live while dragging.
 Hooks.on('refreshToken', token => {
-  if (!pins?.size && !distancePreview) return;
+  if (!pins?.size && !distancePreview && !hasMeasuredTemplates) return;
   if (token.isPreview && token._original) dragging.set(token._original.id, token);
   schedule();
 });
@@ -342,17 +369,32 @@ Hooks.on('destroyToken', token => {
     schedule();
   }
 });
-Hooks.on('deleteToken', document => pins?.dropToken(document.id));
+Hooks.on('deleteToken', document => {
+  pins?.dropToken(document.id);
+  if (hasMeasuredTemplates) schedule();
+});
 // A sharer who disconnects (closed tab, crash) can't send unpin; drop their shared pins here.
 Hooks.on('userConnected', (user, connected) => { if (!connected) pins?.dropUser(user.id); });
 Hooks.on('deleteItem', item => { pins?.dropItem(item.uuid); pins?.rebuild(); });
 for (const hook of ['updateItem', 'updateActor', 'createItem']) Hooks.on(hook, () => pins?.size && pins.rebuild());
 for (const hook of ['createWall', 'updateWall', 'deleteWall', 'createToken', 'updateToken', 'canvasPan', 'controlToken', 'updateCombat', 'deleteCombat']) {
-  Hooks.on(hook, () => { if (pins?.size || distancePreview || (readSettings().targetDistance && game.user.targets.size)) schedule(); });
+  Hooks.on(hook, () => {
+    if (pins?.size || distancePreview || hasMeasuredTemplates || (readSettings().targetDistance && game.user.targets.size)) schedule();
+  });
 }
 for (const hook of ['createMeasuredTemplate', 'updateMeasuredTemplate', 'deleteMeasuredTemplate', 'createRegion', 'updateRegion', 'deleteRegion']) {
   Hooks.on(hook, () => schedule());
 }
+Hooks.on('refreshRegion', (region, flags) => {
+  if (!region.isPreview && (flags.refreshVisibility || flags.refreshGeometry)) schedule();
+});
+Hooks.on('preUpdateRegion', (document, changes) => {
+  // Keep the legacy override in sync when Foundry's Placement tab changes the bottom.
+  if (!document.displayMeasurements || changes.elevation?.bottom === undefined
+    || document.getFlag(MODULE_ID, TEMPLATE_ELEVATION_FLAG) == null
+    || changes.flags?.[MODULE_ID]?.[TEMPLATE_ELEVATION_FLAG] !== undefined) return;
+  foundry.utils.setProperty(changes, `flags.${MODULE_ID}.${TEMPLATE_ELEVATION_FLAG}`, changes.elevation.bottom);
+});
 Hooks.on('targetToken', user => {
   if (user?.id === game.user?.id && readSettings().targetDistance) schedule();
 });

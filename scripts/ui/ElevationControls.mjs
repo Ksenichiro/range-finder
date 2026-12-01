@@ -45,17 +45,22 @@ export function targetElevation(target) {
   return target.type === 'token' ? tokenElevation(target.placeable) : templateElevation(target.placeable);
 }
 
-/** Set a measured template or Region's Range Finder center elevation. */
+/** Set a measured template or Region's Range Finder elevation. */
 export async function setZoneElevation(placeable, elevation) {
   const value = Number(elevation);
   if (!Number.isFinite(value)) throw new Error('Zone elevation must be a valid number.');
   const document = placeable?.document ?? placeable;
   if (!document) return null;
+  const flag = `flags.${MODULE_ID}.${TEMPLATE_ELEVATION_FLAG}`;
+  if (typeof document.update === 'function' && document.t) return document.update({ elevation: value, [flag]: value });
+  if (typeof document.update === 'function' && typeof document.elevation === 'object') {
+    return document.update({ 'elevation.bottom': value, [flag]: value });
+  }
   if (typeof document.setFlag === 'function') return document.setFlag(MODULE_ID, TEMPLATE_ELEVATION_FLAG, value);
-  return document.update?.({ [`flags.${MODULE_ID}.${TEMPLATE_ELEVATION_FLAG}`]: value });
+  return document.update?.({ [flag]: value });
 }
 
-/** Apply an elevation offset to a token or to Range Finder's zone center elevation. */
+/** Apply an elevation offset to a token or to Range Finder's zone elevation. */
 export async function adjustElevation(target, offset) {
   const amount = Number(offset);
   if (!target?.placeable || !Number.isFinite(amount) || amount === 0) return null;
@@ -76,7 +81,7 @@ function clientPosition(point, canvas) {
   return { left: rect.left + projected.x * rect.width / width, top: rect.top + projected.y * rect.height / height };
 }
 
-/** A compact, canvas-positioned editor for a zone center elevation. */
+/** A compact, canvas-positioned editor for a zone elevation. */
 export class ZoneElevationEditor {
   constructor({ doc = globalThis.document, onError = console.error } = {}) {
     this.doc = doc;
@@ -90,7 +95,12 @@ export class ZoneElevationEditor {
   }
 
   open(placeable, canvas = globalThis.canvas) {
-    const point = clientPosition(placeable?.center, canvas);
+    const document = placeable?.document ?? placeable;
+    const shape = document?.shapes?.at?.(0) ?? document?.shapes?.[0];
+    const anchor = Number.isFinite(Number(document?.x)) && Number.isFinite(Number(document?.y))
+      ? document
+      : shape?.origin ?? shape ?? placeable?.center;
+    const point = clientPosition(anchor, canvas);
     if (!placeable || !point || !this.doc?.body) return false;
     this.close();
     const form = this.doc.createElement('form');
@@ -101,7 +111,7 @@ export class ZoneElevationEditor {
     input.type = 'number';
     input.step = 'any';
     input.value = String(templateElevation(placeable));
-    input.setAttribute('aria-label', 'Center elevation');
+    input.setAttribute('aria-label', 'Template elevation');
     form.append(input);
     let cancelled = false;
     let submitted = false;

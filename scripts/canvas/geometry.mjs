@@ -36,6 +36,12 @@ export function makeText(text, style = {}) {
   return new PreciseText(text, PreciseText.getTextStyle({ fontFamily: 'Signika', strokeThickness: 3, ...style }));
 }
 
+/** Use the exact text style Foundry uses for Region/template measurement values. */
+export function makeMeasurementText(text, style = CONFIG.canvasTextStyle) {
+  const PreciseText = foundry.canvas.containers.PreciseText;
+  return new PreciseText(text, style);
+}
+
 /** Foundry v14's `--font-awesome` value (css/foundry2.css), used when the variable can't be read. */
 export const FA_FALLBACK = 'Font Awesome 7 Pro';
 

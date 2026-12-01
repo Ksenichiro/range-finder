@@ -32,8 +32,8 @@
       "ClearShared": "Range Finder — clear shared ranges"
     },
     "TemplateElevation": {
-      "Name": "Center elevation",
-      "Hint": "Height of this effect's center above the scene origin. Used when checking tokens against elevated zone effects."
+      "Name": "Elevation",
+      "Hint": "Height of the shape's origin: the center of a circle, the start of a cone or line, and the lowest plane of a rectangular cube."
     },
     "Keys": {
       "Preview": {

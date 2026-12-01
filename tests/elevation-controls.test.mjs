@@ -43,9 +43,17 @@ test('adjustElevation updates token documents and template flags', async () => {
   assert.deepEqual(regionFlag, ['range-finder', 'elevation', 20]);
 });
 
-test('setZoneElevation saves an exact center elevation without a dialog', async () => {
+test('setZoneElevation saves an exact elevation without a dialog', async () => {
   let saved;
   const template = { getFlag: () => 5, setFlag: (...args) => { saved = args; } };
   await setZoneElevation(template, '25');
   assert.deepEqual(saved, ['range-finder', 'elevation', 25]);
+});
+
+test('setZoneElevation keeps Foundry template and Region elevation data in sync with the Range Finder flag', async () => {
+  let templateUpdate, regionUpdate;
+  await setZoneElevation({ document: { t: 'rect', elevation: 0, update: data => { templateUpdate = data; } } }, 15);
+  await setZoneElevation({ document: { elevation: { bottom: 0, top: null }, update: data => { regionUpdate = data; } } }, -10);
+  assert.deepEqual(templateUpdate, { elevation: 15, 'flags.range-finder.elevation': 15 });
+  assert.deepEqual(regionUpdate, { 'elevation.bottom': -10, 'flags.range-finder.elevation': -10 });
 });
