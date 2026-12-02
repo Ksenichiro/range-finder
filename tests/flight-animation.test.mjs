@@ -8,7 +8,7 @@ function setGlobal(t, name, value) {
 }
 
 test('flight uses the live mesh, keeps its shadow on the ground, and ends only its own playback', async t => {
-  const sequences = [], endedMotions = [], endedEffects = [];
+  const sequences = [], endedMotions = [];
   t.mock.method(globalThis, 'fetch', () => assert.fail('no asset request without the optional pack'));
   setGlobal(t, 'game', { modules: new Map() });
   setGlobal(t, 'Sequence', class {
@@ -28,15 +28,51 @@ test('flight uses the live mesh, keeps its shadow on the ground, and ends only i
     thenDo(callback) { this.afterStart = callback; }
     async play(options) { this.playOptions = options; }
   });
-  setGlobal(t, 'Sequencer', {
-    MotionManager: { endMotions: (...args) => endedMotions.push(args) },
-    EffectManager: { endEffects: async (...args) => endedEffects.push(args) }
-  });
+  setGlobal(t, 'Sequencer', { MotionManager: { endMotions: (...args) => endedMotions.push(args) } });
 
-  const scene = {};
-  const document = { uuid: 'Scene.test.Token.flyer', parent: scene, movementAction: 'walk' };
-  const token = { document, visible: true, mesh: { alpha: 0.7 } };
-  const canvas = { ready: true, scene, tokens: { placeables: [token] } };
+  class Container {
+    children = [];
+    addChild(child) {
+      child.parent?.removeChild(child);
+      child.parent = this;
+      this.children.push(child);
+    }
+    removeChild(child) {
+      this.children.splice(this.children.indexOf(child), 1);
+      child.parent = null;
+    }
+    destroy() {
+      this.parent?.removeChild(this);
+      this.destroyed = true;
+    }
+  }
+  const point = (x, y) => ({ x, y, copyFrom(other) { this.x = other.x; this.y = other.y; } });
+  setGlobal(t, 'PIXI', {
+    Sprite: class extends Container {
+      anchor = point(0, 0);
+      position = point(0, 0);
+      scale = point(1, 1);
+    },
+    BlurFilter: class {
+      constructor(strength) { this.strength = strength; }
+      destroy() { this.destroyed = true; }
+    }
+  });
+  setGlobal(t, 'foundry', { canvas: {
+    primary: { PrimaryCanvasContainer: Container },
+    groups: { PrimaryCanvasGroup: { SORT_LAYERS: { TOKENS: 700 } } }
+  } });
+
+  const scene = { levels: new Map([['floor', { elevation: { bottom: 0 } }]]) };
+  const document = { uuid: 'Scene.test.Token.flyer', parent: scene, level: 'floor', movementAction: 'walk' };
+  const mesh = {
+    alpha: 0.7, elevation: 5, sortLayer: 700, position: point(100, 175), anchor: point(0.5, 0.5),
+    scale: point(1, 1), texture: {}, width: 100, height: 80, visible: true, renderable: true
+  };
+  const token = { document, visible: true, mesh, center: point(100, 200) };
+  const primary = new Container();
+  primary.addChild(mesh);
+  const canvas = { ready: true, scene, primary, tokens: { placeables: [token] } };
   const flight = new FlightAnimation({ onError: assert.fail });
   flight.setup(canvas);
   assert.equal(sequences.length, 0);
@@ -48,22 +84,43 @@ test('flight uses the live mesh, keeps its shadow on the ground, and ends only i
   flight.sync(token);
   assert.equal(sequences.length, 1);
   const [first] = sequences;
-  const [motion, shadow] = first.sections;
+  const [motion] = first.sections;
+  assert.equal(first.sections.length, 1);
   assert.equal(motion.target, token);
   assert.equal(motion.calls.get('moveBy')[0].y, -25);
   assert.equal(motion.calls.has('persist'), true);
-  assert.equal(token.mesh.alpha, 0.7);
-  assert.equal(shadow.calls.get('attachTo')[1].ignoreMotion, true);
+  const layer = primary.children[1];
+  const [shadow] = layer.children;
+  assert.equal(layer.elevation, 0);
+  assert.equal(shadow.position.y, token.center.y);
+  assert.equal(shadow.texture, mesh.texture);
+  assert.equal(shadow.tint, 0x000000);
+  assert.equal(shadow.width, 90);
+  assert.equal(shadow.height, 72);
+  const [blur] = shadow.filters;
+  assert.equal(blur.strength, 2);
   assert.deepEqual(first.playOptions, { local: true });
-  const name = shadow.calls.get('name')[0];
-  const effect = { name, moduleName: first.moduleName, sequenceId: first.id, source: document.uuid };
-  assert.equal(flight.canCreateEffect(effect), true);
+
+  // A token below the floor can still overlap its shadow. Foundry sorts elevation first.
+  mesh.elevation = -5;
+  mesh.position.copyFrom(token.center);
+  flight.sync(token);
+  assert.equal(shadow.parent.elevation, mesh.elevation);
+  assert.ok(shadow.parent.sortLayer < mesh.sortLayer);
+  assert.equal(shadow.position.y, mesh.position.y);
+  assert.equal(mesh.alpha, 0.7);
+  assert.equal(primary.children.length, 2);
+
+  token.visible = false;
+  flight.sync(token);
+  assert.equal(shadow.visible, false);
 
   document.movementAction = 'walk';
   flight.sync(token);
-  assert.equal(flight.canCreateEffect(effect), false);
   assert.deepEqual(endedMotions, [[document.uuid, { sequenceId: first.id, settle: 300 }, false]]);
-  assert.deepEqual(endedEffects, [[{ name }, false]]);
+  assert.equal(primary.children.length, 1);
+  assert.equal(shadow.destroyed, true);
+  assert.equal(blur.destroyed, true);
 
   document.movementAction = 'fly';
   flight.reset();
@@ -72,7 +129,9 @@ test('flight uses the live mesh, keeps its shadow on the ground, and ends only i
   assert.equal(second.sections[0].calls.get('moveBy')[1].duration > 0, true);
   first.afterStart();
   assert.equal(endedMotions.at(-1)[1].sequenceId, first.id);
-  assert.equal(flight.canCreateEffect({ ...effect, name: second.sections[1].calls.get('name')[0], sequenceId: second.id }), true);
+  assert.equal(primary.children.length, 2);
+  flight.reset();
+  assert.equal(primary.children.length, 1);
 });
 
 test('Tagger changes the Flying tag alongside the movement mode and retains other tags', t => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Flying tokens keep their original colors when they overlap their shadow. The lightly blurred shadow matches the token’s proportions and stays on a separate ground layer.
+
 ## 1.1.0
 
 - **Automatic flight.** Choose **Fly** in the Token HUD to start the Sequencer hover animation and shadow. Choose another movement mode to land. Measured-template outlines follow the floating token, and distance badges sit below each target's footprint.

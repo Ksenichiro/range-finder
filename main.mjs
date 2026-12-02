@@ -322,7 +322,6 @@ Hooks.on('canvasTearDown', () => {
 });
 
 Hooks.on('sequencerEffectManagerReady', () => flight.setup(canvas));
-Hooks.on('preCreateSequencerEffect', data => flight.canCreateEffect(data));
 Hooks.on('preUpdateToken', updateFlightTag);
 Hooks.on('updateToken', (document, changes) => {
   if (changes.movementAction !== undefined) flight.sync(document.object, { takeoff: true });
@@ -375,6 +374,7 @@ Hooks.on('refreshToken', token => {
   schedule();
 });
 Hooks.on('destroyToken', token => {
+  if (!token.isPreview) flight.removeShadow(token.document);
   if (token.isPreview && token._original && dragging.get(token._original.id) === token) {
     dragging.delete(token._original.id);
     schedule();

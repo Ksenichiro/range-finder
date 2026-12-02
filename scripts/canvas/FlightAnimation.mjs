@@ -1,12 +1,10 @@
 import { MODULE_ID } from '../settings.mjs';
+import { FlightShadows } from './FlightShadows.mjs';
 
 const FLY = 'fly';
 const FLYING_TAG = 'Flying';
-const SHADOW_PREFIX = `${MODULE_ID}.flight-shadow.`;
 const PUFF_MODULE = 'animated-spell-effects-cartoon';
 const PUFF_FILE = 'spell-effects/cartoon/air/air_puff_CIRCLE_03.webm';
-
-function shadowName(sequence) { return `${SHADOW_PREFIX}${sequence.id}`; }
 
 async function findPuff() {
   if (!game.modules.has(PUFF_MODULE)) return null;
@@ -34,6 +32,7 @@ export function updateFlightTag(document, changes) {
 export class FlightAnimation {
   #scene = null;
   #flights = new Map();
+  #shadows;
   #puff;
 
   constructor({ onError }) { this.onError = onError; }
@@ -41,11 +40,14 @@ export class FlightAnimation {
   setup(canvas) {
     if (!canvas.ready || this.#scene === canvas.scene) return;
     this.#scene = canvas.scene;
+    this.#shadows = new FlightShadows(canvas);
     for (const token of canvas.tokens.placeables) this.sync(token);
   }
 
   reset() {
-    // Sequencer destroys the playing motions and effects during canvas teardown.
+    this.#shadows?.destroy();
+    this.#shadows = undefined;
+    // Sequencer destroys the playing motions during canvas teardown.
     this.#scene = null;
     this.#flights.clear();
   }
@@ -57,7 +59,12 @@ export class FlightAnimation {
       this.stop(document);
       return;
     }
-    if (!token.mesh || token.mesh.destroyed || this.#flights.has(document.uuid)) return;
+    if (!token.mesh || token.mesh.destroyed) {
+      this.removeShadow(document);
+      return;
+    }
+    this.#shadows.sync(token);
+    if (this.#flights.has(document.uuid)) return;
 
     const scene = this.#scene;
     const sequence = new Sequence(MODULE_ID);
@@ -68,19 +75,6 @@ export class FlightAnimation {
       .moveBy({ y: -25 }, { duration: riseDuration, return: true, returnDuration: 300 })
       .oscillate({ period: 5000, waveform: 'sine', y: { amplitude: 25 }, delay: riseDuration, fadeOutDuration: 300 })
       .persist()
-      .playIf(active);
-
-    sequence.effect()
-      .copySprite(token)
-      .name(shadowName(sequence))
-      .attachTo(token, { ignoreMotion: true, bindAlpha: false })
-      .scaleToObject(0.9)
-      .opacity(0.5)
-      .filter('ColorMatrix', { brightness: -1 })
-      .filter('Blur', { blurX: 5, blurY: 10 })
-      .belowTokens()
-      .persist()
-      .temporary()
       .playIf(active);
 
     this.#flights.set(document.uuid, sequence);
@@ -101,12 +95,10 @@ export class FlightAnimation {
     }
   }
 
-  canCreateEffect(data) {
-    if (data.moduleName !== MODULE_ID || !data.name?.startsWith(SHADOW_PREFIX)) return true;
-    return this.#flights.get(data.source)?.id === data.sequenceId;
-  }
+  removeShadow(document) { this.#shadows?.remove(document.uuid); }
 
   stop(document) {
+    this.removeShadow(document);
     const sequence = this.#flights.get(document.uuid);
     if (!sequence) return;
     this.#flights.delete(document.uuid);
@@ -115,6 +107,5 @@ export class FlightAnimation {
 
   #end(uuid, sequence) {
     Sequencer.MotionManager.endMotions(uuid, { sequenceId: sequence.id, settle: 300 }, false);
-    Sequencer.EffectManager.endEffects({ name: shadowName(sequence) }, false).catch(this.onError);
   }
 }
