@@ -11,7 +11,7 @@ import { Ghost } from './scripts/ui/Ghost.mjs';
 import { headerButtonV1, headerControlV2 } from './scripts/ui/HeaderButton.mjs';
 import { PinManager } from './scripts/ui/PinManager.mjs';
 import { TokenHudList } from './scripts/ui/TokenHudList.mjs';
-import { adjustElevation, elevationStep, hoveredElevationTarget, hoveredZoneTarget, ZoneElevationEditor } from './scripts/ui/ElevationControls.mjs';
+import { adjustElevation, hoveredElevationTarget, hoveredZoneTarget, ZoneElevationEditor } from './scripts/ui/ElevationControls.mjs';
 import { attachTemplateElevationControl } from './scripts/ui/TemplateElevation.mjs';
 import { Triggers } from './scripts/ui/Triggers.mjs';
 import { TEMPLATE_ELEVATION_FLAG } from './scripts/core/template-elevation.mjs';
@@ -187,7 +187,7 @@ function setupElevationControls() {
     if (!target || !direction) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    adjustElevation(target, direction * elevationStep()).catch(report);
+    adjustElevation(target, direction).catch(report);
   };
   const contextmenu = event => {
     const target = hoveredZoneTarget(canvas);

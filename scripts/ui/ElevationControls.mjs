@@ -2,6 +2,8 @@ import { tokenElevation } from '../core/elevation.mjs';
 import { templateElevation, TEMPLATE_ELEVATION_FLAG } from '../core/template-elevation.mjs';
 import { MODULE_ID } from '../settings.mjs';
 
+const tokenElevationUpdates = new WeakMap();
+
 function hoveredIn(layer) {
   return layer?.hover ?? layer?.placeables?.find(placeable => placeable?.hover) ?? null;
 }
@@ -60,14 +62,36 @@ export async function setZoneElevation(placeable, elevation) {
   return document.update?.({ [flag]: value });
 }
 
-/** Apply an elevation offset to a token or to Range Finder's zone elevation. */
-export async function adjustElevation(target, offset) {
-  const amount = Number(offset);
-  if (!target?.placeable || !Number.isFinite(amount) || amount === 0) return null;
+/** Apply one or more scroll steps to a token or a measured zone. */
+export async function adjustElevation(target, steps) {
+  if (!target?.placeable || !Number.isInteger(steps) || steps === 0) return null;
+  const step = elevationStep();
+  if (target.type !== 'token') return setZoneElevation(target.placeable, targetElevation(target) + steps * step);
+
   const document = target.placeable.document ?? target.placeable;
-  const next = targetElevation(target) + amount;
-  if (target.type !== 'token') return setZoneElevation(target.placeable, next);
-  return document?.update?.({ elevation: next });
+  const pending = tokenElevationUpdates.get(document);
+  if (pending) {
+    pending.steps += steps;
+    return null;
+  }
+
+  const update = { steps };
+  tokenElevationUpdates.set(document, update);
+  try {
+    let result = null;
+    while (update.steps) {
+      const count = update.steps;
+      update.steps = 0;
+      // Foundry interpolates document.elevation during movement. Read the saved value.
+      const current = tokenElevation(document._source ?? document) / step;
+      // An off-grid token first steps to the next grid elevation in the scroll direction.
+      const origin = count > 0 ? Math.floor(current) : Math.ceil(current);
+      result = await document.update?.({ elevation: (origin + count) * step }, { animate: false });
+    }
+    return result;
+  } finally {
+    tokenElevationUpdates.delete(document);
+  }
 }
 
 function clientPosition(point, canvas) {

@@ -28,19 +28,52 @@ test('adjustElevation updates token documents and template flags', async () => {
   let tokenUpdate;
   const token = { document: { elevation: 10, update: data => { tokenUpdate = data; } } };
   assert.equal(targetElevation({ type: 'token', placeable: token }), 10);
-  await adjustElevation({ type: 'token', placeable: token }, -5);
+  await adjustElevation({ type: 'token', placeable: token }, -1);
   assert.deepEqual(tokenUpdate, { elevation: 5 });
 
   let templateFlag;
   const template = { document: { getFlag: () => 15, setFlag: (...args) => { templateFlag = args; } } };
   assert.equal(targetElevation({ type: 'template', placeable: template }), 15);
-  await adjustElevation({ type: 'template', placeable: template }, 5);
+  await adjustElevation({ type: 'template', placeable: template }, 1);
   assert.deepEqual(templateFlag, ['range-finder', 'elevation', 20]);
 
   let regionFlag;
   const region = { document: { getFlag: () => 30, setFlag: (...args) => { regionFlag = args; } } };
-  await adjustElevation({ type: 'region', placeable: region }, -10);
+  await adjustElevation({ type: 'region', placeable: region }, -2);
   assert.deepEqual(regionFlag, ['range-finder', 'elevation', 20]);
+});
+
+test('rapid token steps use the saved elevation and combine inputs during an update', async () => {
+  const updates = [];
+  const firstUpdate = Promise.withResolvers();
+  const document = {
+    elevation: 7.25,
+    _source: { elevation: 10 },
+    async update(data, options) {
+      updates.push([data, options]);
+      if (updates.length === 1) await firstUpdate.promise;
+      this._source.elevation = data.elevation;
+    }
+  };
+  const target = { type: 'token', placeable: { document } };
+  const settled = adjustElevation(target, 1);
+  for (const direction of [1, 1, -1, 1]) await adjustElevation(target, direction);
+  assert.deepEqual(updates, [[{ elevation: 15 }, { animate: false }]]);
+
+  firstUpdate.resolve();
+  await settled;
+  assert.deepEqual(updates, [[{ elevation: 15 }, { animate: false }], [{ elevation: 25 }, { animate: false }]]);
+});
+
+test('an off-step token elevation snaps in the direction of the scroll', async () => {
+  const updates = [];
+  const document = { elevation: 0, update: ({ elevation }) => updates.push(elevation) };
+  const target = { type: 'token', placeable: { document } };
+  for (const [elevation, direction] of [[12.5, 1], [12.5, -1], [-12.5, 1], [-12.5, -1]]) {
+    document.elevation = elevation;
+    await adjustElevation(target, direction);
+  }
+  assert.deepEqual(updates, [15, 10, -10, -15]);
 });
 
 test('setZoneElevation saves an exact elevation without a dialog', async () => {
