@@ -15,6 +15,15 @@
     "minimum": "14",
     "verified": "14"
   },
+  "relationships": {
+    "requires": [
+      {
+        "id": "sequencer",
+        "type": "module",
+        "compatibility": { "minimum": "4.3.1" }
+      }
+    ]
+  },
   "esmodules": [
     "main.mjs"
   ],

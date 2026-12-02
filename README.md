@@ -13,6 +13,8 @@
 
 See an item's, attack's, spell's or skill action's range right on the canvas — in any system.
 
+Range Finder requires Sequencer 4.3.1 or later. Choose **Fly** in the Token HUD's movement menu to start the hover animation and ground shadow. Select another movement mode to land. Measured-area outlines follow the floating token, and distance badges sit below its footprint. Tagger, when active, updates the `Flying` tag when the mode changes. The takeoff puff plays when the Animated Spell Effects: Cartoon video is installed.
+
 - **📏 on item rows** — PF2e/SF2e character and NPC sheets (strikes, weapons, spells, owned actions and feats), PF2e HUD sidebars (actions, spells, items, skills) and shortcuts, PF2e Unified Spellbook's unified spell list, D&D 5e character and NPC sheets (inventory, features, spells). Click to pin, click again (or press Esc) to clear.
 - **📏 on the Token HUD** — every system: right-click your token, click 📏 and pick from its attacks, spells, skill actions and other items. Only items with a range or a note are listed (note-only rows are disabled, with the note as tooltip). Click a row to pin, Shift+click to share, hold Alt over a row to preview. The list follows the HUD when the token moves or the canvas pans. Turn the button off with *Token HUD button*.
 - **📏 in item sheet headers** — every system: an owned item's sheet gets a 📏 control (in the header menu on V2 sheets) that pins it for the owner's token.

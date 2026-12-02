@@ -231,16 +231,15 @@ test('Font Awesome family is read from the CSS variable with a fallback (final 6
   assert.equal(faFamily(), 'Font Awesome 7 Pro', 'no document in node → fallback');
 });
 
-test('badge glyph uses an escape, x and y share the target center (final 9)', async () => {
+test('badge glyph uses an escape and badges stay anchored to the token footprint', async () => {
   const source = await readFile(new URL('../scripts/canvas/TargetBadges.mjs', import.meta.url), 'utf8');
   assert.ok(!/[\ue000-\uf8ff]/.test(source), 'no literal private-use glyph in source');
   const { PIXI } = fakePIXI();
   const badges = new TargetBadges({ parent: new Container(), PIXI, makeText: () => new Container(), settings: () => baseSettings });
-  // Mid-animation: document x/y lag behind the rendered center.
-  const goblin = { id: 'g', center: { x: 550, y: 550 }, x: 0, y: 0, w: 100, h: 100 };
+  const goblin = { id: 'g', center: { x: 550, y: 550 }, mesh: { y: 510 }, w: 100, h: 100 };
   badges.draw([{ pin: pin(javelin), token, adapter: { ...pf2eAdapter, distance: () => 20 }, tint: null, ownerName: null }], { targets: [goblin], zoom: 1 });
   const plate = badges.container.children[0];
-  assert.ok(plate.position.y < 500 && plate.position.y > 400, `plate y ${plate.position.y} follows center`);
+  assert.equal(plate.position.y, 604);
 });
 
 test('badges use the band mark and the scene units', () => {
@@ -286,23 +285,18 @@ test('target badges use the same screen-constant scale as band labels (times bad
   assert.equal(badges.container.children[0].scale.value, 4 * 1.5);
 });
 
-test('badges: badgeAnchor "below" stacks downward from the token bottom; default stays above', () => {
+test('badges stack downward from the token bottom', () => {
   const { PIXI } = fakePIXI();
   const badges = new TargetBadges({ parent: new Container(), PIXI, makeText: () => new Container(), settings: () => baseSettings });
   const goblin = { id: 'g', center: { x: 500, y: 500 }, x: 450, y: 450, w: 100, h: 100 };
-  const run = adapter => {
-    badges.draw([
-      { pin: pin(javelin), token, adapter, tint: null, ownerName: null },
-      { pin: pin(javelin, { key: 'me:src2' }), token, adapter, tint: null, ownerName: null }
-    ], { targets: [token, goblin], zoom: 1 });
-    return badges.container.children.map(plate => plate.position.y);
-  };
-  const base = { ...pf2eAdapter, distance: () => 20 };
-  const above = run(base);
-  assert.ok(above.every(y => y < 550 - 100 + 1) && above[1] < above[0], 'above: upward stack');
-  const below = run({ ...base, badgeAnchor: 'below' });
-  assert.ok(below[0] >= 550, 'first plate starts at/after the bottom edge');
-  assert.ok(below[1] > below[0], 'second plate stacks further down');
+  const adapter = { ...pf2eAdapter, distance: () => 20 };
+  badges.draw([
+    { pin: pin(javelin), token, adapter, tint: null, ownerName: null },
+    { pin: pin(javelin, { key: 'me:src2' }), token, adapter, tint: null, ownerName: null }
+  ], { targets: [token, goblin], zoom: 1 });
+  const [first, second] = badges.container.children.map(plate => plate.position.y);
+  assert.equal(first, 554);
+  assert.ok(second > first, 'second plate stacks further down');
 });
 
 const reachSpell = makeSpec({ kind: 'radius', bands: [...singleBand(30), { min: 30, max: 60, penalty: 0, tone: 'boost', label: 'Reach Spell · 60 ft', mark: 'Reach Spell' }], itemName: 'Electric Arc' });

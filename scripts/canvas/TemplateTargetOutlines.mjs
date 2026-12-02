@@ -77,7 +77,7 @@ export class TemplateTargetOutlines {
       radius: 0
     });
     outline.filters = [filter];
-    // Render the live token into the filter's input, including Foundry's ring and texture transforms.
+    // Render the live token into the filter's input, including its ring and current flight offset.
     // The filter outputs only the stroke, so the token's primary rendering stays independent.
     outline.getBounds = (skipUpdate, rect) => token.mesh && !token.mesh.destroyed
       ? token.mesh.getBounds(skipUpdate, rect)

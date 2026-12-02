@@ -27,6 +27,10 @@ test('affected tokens get a thicker template-colored filter of the live token me
   const renderer = {};
   outline._render(renderer);
   assert.deepEqual(renders, [renderer]);
+  bounds.y -= 30; // Flight moves the mesh while the token's measurement point stays put.
+  assert.equal(outline.getBounds(true).y, 162);
+  outline._render(renderer);
+  assert.deepEqual(renders, [renderer, renderer]);
   assert.deepEqual(filter.uniforms.outlineColor, new Float32Array([0x4f / 255, 0xc3 / 255, 0xf7 / 255]));
   assert.equal(filter.uniforms.outlineAlpha, 0.75);
   assert.equal(filter.uniforms.radius, 9);

@@ -1,4 +1,4 @@
-/** Distance/penalty plates above target tokens. */
+/** Distance/penalty plates below target token footprints. */
 import { labelScale } from './RangeOverlay.mjs';
 import { badgeText, classifyTargets, distanceText } from '../core/targets.mjs';
 import { bandStyle } from '../core/theme.mjs';
@@ -57,7 +57,7 @@ export class TargetBadges {
     }
   }
 
-  #badge(result, target, level, { pin = null, tint, adapter }, settings, zoom, units, distanceOnly = false) {
+  #badge(result, target, level, { pin = null, tint }, settings, zoom, units, distanceOnly = false) {
     const band = distanceOnly || result.bandIndex === null ? null : pin.spec.bands[result.bandIndex];
     // A target in a penalty zone (volley) gets the zone's red plate so it stands out at a glance.
     const s = distanceOnly
@@ -83,12 +83,9 @@ export class TargetBadges {
     const scale = labelScale(zoom) * settings.badgeScale;
     plate.scale.set(scale);
     const width = (x - 4 + pad) * scale, plateHeight = (height + pad) * scale;
-    // x and y both from the rendered center so the plate doesn't drift while the token animates.
-    const top = target.center.y - target.h / 2;
-    const y = adapter?.badgeAnchor === 'below'
-      ? target.center.y + target.h / 2 + 4 + (plateHeight + 4) * level
-      : top - (plateHeight + 4) * (level + 1);
-    plate.position.set(target.center.x - width / 2, y);
+    // The footprint follows document movement and stays fixed during the visual flight motion.
+    const { x: centerX, y: centerY } = target.center;
+    plate.position.set(centerX - width / 2, centerY + target.h / 2 + 4 + (plateHeight + 4) * level);
     return plate;
   }
 }

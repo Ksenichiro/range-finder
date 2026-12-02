@@ -1,4 +1,5 @@
 import { getAdapter, registerAdapter } from './scripts/adapters/index.mjs';
+import { FlightAnimation, updateFlightTag } from './scripts/canvas/FlightAnimation.mjs';
 import { RangeOverlay } from './scripts/canvas/RangeOverlay.mjs';
 import { TargetBadges } from './scripts/canvas/TargetBadges.mjs';
 import { TemplateTargetOutlines } from './scripts/canvas/TemplateTargetOutlines.mjs';
@@ -24,6 +25,7 @@ let hasMeasuredTemplates = false;
 let elevationControls = null;
 const dragging = new Map();
 const report = error => console.error('Range Finder |', error);
+const flight = new FlightAnimation({ onError: report });
 
 /** Display name of the first key bound to one of this module's actions (e.g. "Alt", "Escape"), or null when unbound. */
 function boundKey(action) {
@@ -303,6 +305,7 @@ Hooks.on('canvasReady', () => {
   setupElevationControls();
 });
 Hooks.on('canvasTearDown', () => {
+  flight.reset();
   removeElevationControls();
   hudList?.close();
   pins?.reset();
@@ -316,6 +319,13 @@ Hooks.on('canvasTearDown', () => {
   distancePreview = false;
   hasMeasuredTemplates = false;
   dragging.clear();
+});
+
+Hooks.on('sequencerEffectManagerReady', () => flight.setup(canvas));
+Hooks.on('preCreateSequencerEffect', data => flight.canCreateEffect(data));
+Hooks.on('preUpdateToken', updateFlightTag);
+Hooks.on('updateToken', (document, changes) => {
+  if (changes.movementAction !== undefined) flight.sync(document.object, { takeoff: true });
 });
 
 Hooks.on('renderTokenHUD', (app, html) => {
@@ -359,6 +369,7 @@ Hooks.on('getItemSheetHeaderButtons', (app, buttons) => {
 // Foundry v14: drag previews are Token clones; `isPreview` (PlaceableObject getter) is true and `_original`
 // is the real token. The preview's document x/y is updated live while dragging.
 Hooks.on('refreshToken', token => {
+  flight.sync(token);
   if (!pins?.size && !distancePreview && !hasMeasuredTemplates) return;
   if (token.isPreview && token._original) dragging.set(token._original.id, token);
   schedule();
@@ -370,6 +381,7 @@ Hooks.on('destroyToken', token => {
   }
 });
 Hooks.on('deleteToken', document => {
+  flight.stop(document);
   pins?.dropToken(document.id);
   if (hasMeasuredTemplates) schedule();
 });
