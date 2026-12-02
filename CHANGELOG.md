@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- **Automatic flight.** Choose **Fly** in the Token HUD to start the Sequencer hover animation and shadow. Choose another movement mode to land. Measured-template outlines follow the floating token, and distance badges sit below each target's footprint.
+- **Elevation controls.** Alt-scroll over a token changes elevation in 5 ft steps, including during rapid scrolling. An existing off-step elevation snaps in the direction of the scroll. Measured zones also support scroll adjustments and a direct elevation editor.
+- **Elevation-aware measurements.** Range distances account for vertical separation, and measured templates outline tokens within their 3D area.
+- **Distance previews.** Hold Alt with a token selected to see distances, or enable distance badges for selected targets.
+
 ## 1.0.3
 
 - **No more stuck sheets:** while a pinned range keeps a window faded (and click-through), a *Range shown · press Esc or click to clear* chip sits at the top of the screen; click it to clear the range and bring the window back. The first time a window fades, a one-time notification also explains it. Esc still works as before.
